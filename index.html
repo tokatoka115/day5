@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>テニスしよう</title>
+    <style>
+        :root {
+            --primary-color: #2e7d32;
+            --primary-light: #e8f5e9;
+            --secondary-color: #f8f9fa;
+            --accent-color: #ff9800;
+            --text-color: #2c3e50;
+            --border-radius: 12px;
+            --shadow: 0 8px 16px rgba(0,0,0,0.08);
+        }
+
+        body {
+            font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
+            background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            padding: 2.5rem;
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+            width: 100%;
+            max-width: 450px;
+            position: relative;
+        }
+
+        h1 {
+            text-align: center;
+            color: var(--primary-color);
+            margin-bottom: 0.5rem;
+            font-size: 1.8rem;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            font-size: 0.9rem;
+            margin-bottom: 2rem;
+        }
+
+        .total-badge {
+            display: block;
+            text-align: center;
+            background: var(--primary-light);
+            color: var(--primary-color);
+            padding: 8px;
+            border-radius: 30px;
+            font-weight: bold;
+            margin-bottom: 1.5rem;
+            font-size: 0.9rem;
+        }
+
+        .vote-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .vote-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 14px 18px;
+            background: var(--secondary-color);
+            border-radius: var(--border-radius);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 2px solid transparent;
+        }
+
+        .vote-item.winner {
+            background: #fff9c4;
+            border-color: var(--accent-color);
+            transform: scale(1.02);
+            box-shadow: 0 4px 12px rgba(255, 152, 0, 0.15);
+        }
+
+        .date-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .winner-icon {
+            display: none;
+            color: var(--accent-color);
+            font-size: 1.2rem;
+        }
+
+        .winner .winner-icon {
+            display: inline;
+        }
+
+        .date-label {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        .actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .vote-count {
+            font-size: 1.1rem;
+            font-weight: 800;
+            color: var(--primary-color);
+            min-width: 40px;
+            text-align: right;
+            transition: transform 0.2s;
+            display: inline-block;
+        }
+
+        .count-up {
+            transform: scale(1.4);
+            color: var(--accent-color);
+        }
+
+        button {
+            cursor: pointer;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            transition: all 0.2s;
+        }
+
+        .btn-vote {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 8px 16px;
+            font-size: 0.85rem;
+        }
+
+        .btn-vote:hover {
+            background-color: #1b5e20;
+            transform: translateY(-1px);
+        }
+
+        .btn-vote:active {
+            transform: translateY(1px);
+        }
+
+        .footer {
+            margin-top: 2.5rem;
+            text-align: center;
+            border-top: 1px dashed #ddd;
+            padding-top: 1.5rem;
+        }
+
+        .btn-reset {
+            background-color: transparent;
+            color: #999;
+            padding: 8px 16px;
+            font-size: 0.75rem;
+            border: 1px solid #eee;
+        }
+
+        .btn-reset:hover {
+            color: #e53935;
+            background-color: #ffebee;
+            border-color: #ffcdd2;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🎾 テニスしよう</h1>
+    <p class="subtitle">希望する日程に投票してください</p>
+    
+    <div id="total-votes" class="total-badge">
+        合計: 0 票
+    </div>
+
+    <div id="vote-list" class="vote-list">
+        <!-- 投票項目がここに生成されます -->
+    </div>
+
+    <div class="footer">
+        <button class="btn-reset" onclick="resetVotes()">データをリセット</button>
+    </div>
+</div>
+
+<script>
+    let votes = {};
+    const DATES = ["5月17日", "5月23日", "5月24日", "5月27日", "5月29日", "5月30日", "5月31日"];
+
+    // サーバーからデータを読み込む
+    async function loadVotes() {
+        try {
+            const response = await fetch('/api/votes');
+            votes = await response.json();
+            render();
+        } catch (e) {
+            console.error("Failed to load votes from server:", e);
+        }
+    }
+
+    function render() {
+        const listContainer = document.getElementById('vote-list');
+        const totalContainer = document.getElementById('total-votes');
+        
+        let total = 0;
+        let maxVotes = 0;
+        
+        // データの集計
+        Object.values(votes).forEach(count => {
+            total += count;
+            if (count > maxVotes) maxVotes = count;
+        });
+
+        totalContainer.textContent = `現在 ${total} 票集まっています`;
+
+        listContainer.innerHTML = '';
+        DATES.forEach(date => {
+            const count = votes[date] || 0;
+            const isWinner = maxVotes > 0 && count === maxVotes;
+            const item = document.createElement('div');
+            item.className = `vote-item ${isWinner ? 'winner' : ''}`;
+            
+            item.innerHTML = `
+                <div class="date-info">
+                    <span class="winner-icon">👑</span>
+                    <span class="date-label">${date}</span>
+                </div>
+                <div class="actions">
+                    <span class="vote-count" id="count-${date}">${count}</span>
+                    <button class="btn-vote" onclick="vote('${date}')">投票</button>
+                </div>
+            `;
+            listContainer.appendChild(item);
+        });
+    }
+
+    // 投票処理
+    window.vote = async function(date) {
+        try {
+            const response = await fetch('/api/vote', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ date })
+            });
+            const result = await response.json();
+            votes[date] = result.count;
+            
+            // アニメーション効果
+            const countEl = document.getElementById(`count-${date}`);
+            if (countEl) {
+                countEl.classList.add('count-up');
+                setTimeout(() => render(), 150);
+            } else {
+                render();
+            }
+        } catch (e) {
+            console.error("Failed to vote:", e);
+        }
+    };
+
+    // リセット処理
+    window.resetVotes = async function() {
+        if (confirm('データベースの全投票データをリセットします。よろしいですか？')) {
+            try {
+                await fetch('/api/reset', { method: 'POST' });
+                await loadVotes();
+            } catch (e) {
+                console.error("Failed to reset votes:", e);
+            }
+        }
+    };
+
+    // 初回読み込み
+    loadVotes();
+</script>
+
+</body>
+</html>
